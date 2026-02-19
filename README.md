@@ -7,33 +7,31 @@ A machine learning pipeline for detecting anomalies in OT/SCADA telemetry stream
 Pipeline
 Stage 1 — Telemetry Simulation
 TelemetryGenerator produces 10,000 samples of four correlated sensor signals. Temperature follows a sinusoidal daily cycle with Gaussian noise. Pressure is linearly correlated with temperature. Vibration is a stationary stochastic signal. Flow rate is inversely correlated with temperature.
+
 Stage 2 — Anomaly Injection and Train/Test Split
 AnomalyInjector injects two anomalies into the 10,000-sample dataset. A correlated window from samples 7000–7300 shifts Temperature +2, Pressure +1.5, Vibration +0.8, and Flow −3 simultaneously. A single vibration spike of +3 is injected at sample 8500. The dataset is split at index 6000 — samples 0–5999 are clean training data, samples 6000–9999 are the test set containing 302 labelled anomalies.
+
 Stage 3 — Statistical Detection: Rolling Z-Score
 RollingZScoreDetector flags a sample if any feature exceeds 3 standard deviations from its 100-sample rolling mean, combined across all four channels with a logical OR.
+
 Stage 4 — ML Detection: Isolation Forest
 IsolationForestDetector wraps sklearn's IsolationForest (contamination=0.05), trained on the 6,000 clean samples and evaluated on the 4,000-sample test set. Results are visualised against the Temperature signal with true anomalies and model detections overlaid.
 A separate drift experiment injects a gradual linear temperature drift starting at sample 6000 (magnitude 5 over 4000 samples) and measures distributional shift using Wasserstein distance between pre-drift and post-drift Temperature distributions (WD = 2.28). This demonstrates why a static model degrades under concept drift.
 Detection latency is computed for both Z-Score and Isolation Forest — both detect on the first anomalous sample (latency = 0).
+
 Stage 5 — Adaptive Isolation Forest with Streaming Simulation
 ExtendedTelemetryGenerator extends the base four sensors with two control-plane channels: Command Frequency (baseline 0.2) and Network Packet Rate (baseline 150). This produces a 6-feature, 5,000-sample dataset.
-Three anomalies are injected. A correlated sensor spike across all four physical channels runs from samples 1000–1100. A command burst at samples 2500–2550 multiplies Command Frequency by 3x. A network flood at samples 3500–3600 multiplies Network Packet Rate by 5x. Total: 253 anomalous samples out of 5,000 (5.06%).
+Three anomalies are injected. A correlated sensor spike across all four physical channels runs from samples 1000–1100. 
+A command burst at samples 2500–2550 multiplies Command Frequency by 3x.
+A network flood at samples 3500–3600 multiplies 
+Network Packet Rate by 5x. Total: 253 anomalous samples out of 5,000 (5.06%).
 AdaptiveIsolationForest processes this data in streaming batches of 100 samples, retraining every 500 samples on the most recent 1,000. A static IsolationForest with identical contamination runs in parallel as a baseline.
+
 Stage 6 — Comprehensive Comparison
 All four models are compared using Precision, Recall, F1 Score, AUC-ROC, confusion matrices, detection latency distributions, false positive rate over time, and McNemar's statistical significance test — presented in a single 9-panel figure.
+
 Stage 7 — OT Edge Deployment Analysis
 Each model is benchmarked over 100 inference runs on batches of 100 samples. The suitability score (0–10) penalises slow inference, large model size, and poor F1 score — ensuring a fast but inaccurate model cannot rank highly.
-
-Results
-Detection Performance
-Z-Score and Isolation Forest are evaluated on the 4,000-sample test split. Adaptive IF and Static IF are evaluated across the full 5,000-sample streaming simulation.
-ModelPrecisionRecallF1 ScoreRolling Z-Score0.1090.0230.038Isolation Forest0.6120.9770.753Adaptive IF0.0690.6680.125Static IF0.0690.6680.125
-Isolation Forest has the best F1 by a significant margin. Z-Score catches only 2.3% of true anomalies. Adaptive and Static IF show high recall but low precision — the 5% contamination setting causes heavy over-flagging against a dataset with only 5.06% true anomalies (2,459 flagged vs 253 actual).
-McNemar's test confirms a statistically significant difference between Z-Score and Isolation Forest (p < 0.0001).
-OT Edge Deployment Benchmarks
-Scores incorporate inference speed, model size, and F1 accuracy together.
-ModelMean InferenceStdSizeF1OT ScoreIsolation Forest30.2 ms9.7 ms1.22 MB0.7538/10Adaptive IF33.0 ms15.5 ms0.69 MB0.1255/10Static IF34.1 ms17.2 ms0.69 MB0.1255/10Z-Score——<0.01 MB0.038—
-Recommended for OT deployment: Isolation Forest (8/10). It has the strongest detection accuracy, 30ms inference well within the SCADA near-real-time threshold, and is the only model with an F1 above 0.7.
 
 Tech Stack
 Python 3 · NumPy · Pandas · Scikit-learn · SciPy · Matplotlib
