@@ -33,6 +33,11 @@ All four models are compared using Precision, Recall, F1 Score, AUC-ROC, confusi
 Stage 7 — OT Edge Deployment Analysis
 Each model is benchmarked over 100 inference runs on batches of 100 samples. The suitability score (0–10) penalises slow inference, large model size, and poor F1 score — ensuring a fast but inaccurate model cannot rank highly.
 
+<img width="828" height="461" alt="image" src="https://github.com/user-attachments/assets/a113e28f-7b45-4f07-82ef-228fbeabfbe9" />
+
+<img width="839" height="381" alt="image" src="https://github.com/user-attachments/assets/7a148b6e-c046-4a89-b2d9-a9088901fbd8" />
+
+
 Tech Stack
 Python 3 · NumPy · Pandas · Scikit-learn · SciPy · Matplotlib
 
